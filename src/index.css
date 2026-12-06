@@ -193,6 +193,19 @@
   }
 }
 
+/* Public share links for visitors who are not signed in.
+   The dark canvas starts at 7% gray; -7% lands on #000.
+   Unlayered !important beats ThemeProvider's inline surface shift.
+   Signed-in readers clear data-shared-theme and keep their own theme. */
+html[data-shared-theme="black"] {
+  color-scheme: dark;
+  --surface-l-shift: -7% !important;
+  background-color: #000;
+}
+html[data-shared-theme="black"] body {
+  background-color: #000;
+}
+
 @layer base {
   * {
     @apply border-border;

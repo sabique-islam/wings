@@ -45,8 +45,27 @@
     </script>
     <script>
       // No-flash theme: resolve and apply data-theme before first paint.
+      // Share links stay absolute black unless this browser has a Wings session.
       (function () {
         try {
+          var path = location.pathname || '';
+          var onShare = path === '/s' || path.indexOf('/s/') === 0;
+          var signedIn = false;
+          if (onShare) {
+            for (var i = 0; i < localStorage.length; i++) {
+              var key = localStorage.key(i) || '';
+              if (key.indexOf('sb-') === 0 && key.indexOf('-auth-token') === key.length - 11) {
+                var raw = localStorage.getItem(key) || '';
+                if (raw.indexOf('access_token') !== -1) signedIn = true;
+              }
+            }
+          }
+          if (onShare && !signedIn) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.dataset.sharedTheme = 'black';
+            return;
+          }
+
           var t = localStorage.getItem('nw-theme') || 'system';
           var resolved = t === 'system'
             ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')

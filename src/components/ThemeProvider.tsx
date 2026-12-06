@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { shouldHoldSharedVisitorTheme } from "@/lib/sharedTheme";
 import {
   clampSurfaceShift,
   DARK_SURFACE_SHIFT_KEY,
@@ -129,6 +130,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   ));
 
   const applyTheme = useCallback((t: Theme, darkShift: number, lightShift: number) => {
+    // A public share keeps its visitor theme until the reader is signed in.
+    if (shouldHoldSharedVisitorTheme()) return;
     const resolved = resolveTheme(t);
     setResolvedTheme(resolved);
     // Theme lives in a single attribute; index.css owns the token values.

@@ -1,14 +1,27 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import type { JSONContent } from "@tiptap/core";
 import { BlockEditor } from "@/components/BlockEditor/BlockEditor";
 import { LoadingScreen } from "@/components/ui/spinner";
 import { Seo } from "@/components/Seo";
+import { useTheme } from "@/components/ThemeProvider";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { fetchSharedEntry, isValidShareToken } from "@/lib/sharedEntry";
-import { contentLooksFullWidth, pageEditorWidthClass } from "@/lib/editorAppearance";
+import { pageEditorWidthClass } from "@/lib/editorAppearance";
+import {
+  applyAbsoluteBlack,
+  applyAccountTheme,
+  clearSharedVisitorTheme,
+  parseAccountTheme,
+} from "@/lib/sharedTheme";
 
 export default function SharedEntry() {
   const { token } = useParams<{ token: string }>();
+  const { user, loading: authLoading } = useAuth();
+  const themeApi = useTheme();
+  const themeRef = useRef(themeApi);
+  themeRef.current = themeApi;
   const [content, setContent] = useState<string | null>(null);
   const [contentJson, setContentJson] = useState<JSONContent | null>(null);
   const [title, setTitle] = useState("");
@@ -52,6 +65,42 @@ export default function SharedEntry() {
     };
   }, [token]);
 
+  useLayoutEffect(() => {
+    if (authLoading) return;
+    const root = document.documentElement;
+    if (user) {
+      if (root.dataset.sharedTheme === "black") {
+        clearSharedVisitorTheme(root);
+        themeRef.current.setTheme(themeRef.current.theme);
+      }
+      return;
+    }
+    const restore = applyAbsoluteBlack(root);
+    return () => {
+      restore();
+      themeRef.current.setTheme(themeRef.current.theme);
+    };
+  }, [authLoading, user]);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("user_preferences")
+        .select("theme, accent_color, dark_surface_shift, light_surface_shift")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled || error) return;
+      const account = parseAccountTheme(data);
+      if (!account) return;
+      applyAccountTheme(themeRef.current, account);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user]);
+
   if (loading) {
     return <LoadingScreen variant="gyro" />;
   }
@@ -74,10 +123,8 @@ export default function SharedEntry() {
     );
   }
 
-  const wide = contentLooksFullWidth(content || "", contentJson);
-
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background overflow-x-clip">
       <Seo title={title || "shared note"} path={`/s/${token ?? ""}`} noIndex />
       <header className="h-12 flex items-center px-4 sm:px-6 border-b border-border justify-between gap-4">
         <a href="/" className="text-[10px] text-muted-foreground/50 hover:text-foreground font-mono transition-colors uppercase tracking-wider shrink-0">
@@ -88,7 +135,7 @@ export default function SharedEntry() {
         )}
         <span className="text-[10px] text-muted-foreground/50 font-mono shrink-0 hidden sm:block">{date}</span>
       </header>
-      <div className={`${pageEditorWidthClass(wide)} mx-auto px-2 sm:px-6`}>
+      <div className={`page-editor-body w-full ${pageEditorWidthClass(true)} mx-auto px-6 md:px-10 pt-6`}>
         <BlockEditor
           key={token}
           peek
